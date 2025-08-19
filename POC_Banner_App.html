@@ -1,0 +1,540 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🏰 POC Banner App</title>
+    <link href="https://fonts.googleapis.com/css2?family=Old+Standard+TT&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Old Standard TT', serif;
+            margin: 20px;
+            background-color: #2b1a1a; /* Dark medieval brown */
+            color: #f5e8c7; /* Parchment white */
+        }
+        .container {
+            max-width: 800px;
+            margin: auto;
+        }
+        .section {
+            margin-bottom: 20px;
+            padding: 15px;
+            background-color: #f5e8c7; /* Parchment color */
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.5); /* Stone-like shadow */
+            border: 2px solid #8b0000; /* Reddish border for medieval flair */
+            color: #2b1a1a; /* Dark text on parchment */
+        }
+        .section h2 {
+            font-size: 1.5em;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #d4a017; /* Gold for headings */
+            text-transform: uppercase; /* Medieval caps */
+        }
+        .dropzone {
+            border: 2px dashed #d4a017; /* Gold dashed border */
+            padding: 20px;
+            text-align: center;
+            border-radius: 4px;
+            background-color: #e0c8a4; /* Slightly darker parchment */
+        }
+        .dropzone.dragover {
+            background-color: #d4a017; /* Gold highlight on drag */
+            color: #2b1a1a;
+        }
+        .input-group {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        label {
+            font-weight: bold;
+            color: #8b0000; /* Reddish label color */
+            white-space: pre-wrap; /* Allow line breaks in labels */
+        }
+        input, textarea {
+            padding: 8px;
+            border: 1px solid #8b0000;
+            border-radius: 4px;
+            background-color: #fffaf0; /* Off-white for inputs */
+            color: #2b1a1a;
+        }
+        textarea.banner-field {
+            height: 100px;
+            resize: vertical;
+            white-space: nowrap;
+            overflow-x: auto;
+            overflow-y: auto;
+        }
+        input::placeholder, textarea::placeholder {
+            color: #8b0000; /* Reddish placeholder */
+        }
+        button {
+            padding: 8px 15px; /* Reduced padding for smaller buttons */
+            margin-right: 10px;
+            border: none;
+            border-radius: 4px;
+            background-color: #d4a017; /* Gold buttons */
+            color: #2b1a1a;
+            cursor: pointer;
+            font-family: 'Old Standard TT', serif;
+            font-size: 1em; /* Default size */
+        }
+        button:hover {
+            background-color: #8b0000; /* Red hover */
+            color: #f5e8c7;
+        }
+        #companionContainer .companion-section {
+            margin-top: 15px;
+            padding: 10px;
+            background-color: #e0c8a4; /* Slightly darker parchment for companions */
+            border: 1px solid #d4a017;
+            border-radius: 4px;
+        }
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: nowrap; /* Prevent wrapping to new line */
+        }
+        @media (max-width: 600px) {
+            .input-group { grid-template-columns: 1fr; }
+            .button-group { flex-direction: column; }
+            button { width: 100%; margin-bottom: 10px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏰 POC Banner App</h1>
+        <p>Desktop Version - Offline Banner Code Editor for Large JSON Files</p>
+        <p>✅ Completely Offline | 📁 Large Files up to 50MB+ | 💾 Local Processing</p>
+
+        <div class="section">
+            <h2>📂 Load JSON File</h2>
+            <div class="dropzone" id="dropzone">
+                <p>📁 Drop file here or click to browse</p>
+                <p>Supports JSON files up to 50MB+</p>
+                <p>Drag & Drop or click to select your POC Color Randomizer JSON config file</p>
+                <input type="file" id="fileInput" accept=".json" style="display: none;">
+            </div>
+            <p id="fileInfo">0 MB File Size | 0 Kingdoms | 0 Clans | 0 Units</p>
+        </div>
+
+        <div class="section">
+            <h2>👑 PlayerKingdom</h2>
+            <div class="input-group">
+                <label>Kingdom Name:</label>
+                <input type="text" id="kingdomName" placeholder="Enter kingdom name">
+            </div>
+            <div class="input-group">
+                <label>Kingdom Banner Code:</label>
+                <input type="text" id="kingdomBanner" placeholder="Enter banner code">
+            </div>
+            <div class="input-group">
+                <label>Combat Banners
+(one per line)</label>
+                <textarea id="kingdomCombatBanners" class="banner-field" placeholder="Enter banner codes"></textarea>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>⚔️ PlayerClan</h2>
+            <div class="input-group">
+                <label>Clan Name:</label>
+                <input type="text" id="clanName" placeholder="Enter clan name">
+            </div>
+            <div class="input-group">
+                <label>Clan Banner Code:</label>
+                <input type="text" id="clanBanner" placeholder="Enter banner code">
+            </div>
+            <div class="input-group">
+                <label>Clan Shield Code:</label>
+                <input type="text" id="clanShield" placeholder="Enter shield code">
+            </div>
+            <div class="input-group">
+                <label>Combat Banners
+(one per line)</label>
+                <textarea id="clanCombatBanners" class="banner-field" placeholder="Enter banner codes"></textarea>
+            </div>
+            <div class="input-group">
+                <label>Hero Combat Banners
+(one per line)</label>
+                <textarea id="heroCombatBanners" class="banner-field" placeholder="Enter banner codes"></textarea>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>🛡️ Player</h2>
+            <div class="input-group">
+                <label>Player Name:</label>
+                <input type="text" id="unitName" placeholder="Enter player name">
+            </div>
+            <div class="input-group">
+                <label>Player Banner Code:</label>
+                <input type="text" id="unitBanner" placeholder="Enter banner code">
+            </div>
+            <div class="input-group">
+                <label>Player Shields
+(one per line)</label>
+                <textarea id="unitShields" class="banner-field" placeholder="Enter shield codes"></textarea>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>🐎 Companions</h2>
+            <div id="companionContainer">
+                <div class="companion-section" id="companion1">
+                    <div class="input-group">
+                        <label>Companion Name:</label>
+                        <input type="text" id="companionName1" value="Companion1">
+                    </div>
+                    <div class="input-group">
+                        <label>Companion Banner Code:</label>
+                        <input type="text" id="companionBanner1" placeholder="Enter banner code">
+                    </div>
+                    <div class="input-group">
+                        <label>Companion Shields
+(one per line)</label>
+                        <textarea id="companionShields1" class="banner-field" placeholder="Enter shield codes"></textarea>
+                    </div>
+                </div>
+            </div>
+            <button onclick="addCompanion()">Add New Companion</button>
+        </div>
+
+        <div class="section">
+            <div class="button-group">
+                <button onclick="updateJson()">💾 Update JSON</button>
+                <button onclick="downloadJson()">📥 Download JSON</button>
+                <button onclick="backupOriginal()">🔄 Backup Original</button>
+                <button onclick="resetAll()">🗑️ Reset All</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let jsonData = null;
+        let originalJson = null;
+        let currentKingdomName = 'PlayerKingdom';
+        let currentClanName = 'PlayerClan';
+        let currentUnitName = 'Player';
+        let companionCount = 1;
+
+        document.getElementById('fileInput').addEventListener('change', handleFileSelect);
+        const dropzone = document.getElementById('dropzone');
+        dropzone.addEventListener('click', () => document.getElementById('fileInput').click());
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzone.classList.add('dragover');
+        });
+        dropzone.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('dragover');
+        });
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            handleFileSelect({ target: { files: [file] } });
+        });
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    jsonData = JSON.parse(e.target.result);
+                    originalJson = JSON.parse(JSON.stringify(jsonData));
+                    updateFileInfo();
+                    populateFields();
+                } catch (err) {
+                    alert('Error parsing JSON file: ' + err.message);
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function updateFileInfo() {
+            const fileSize = (document.getElementById('fileInput').files[0]?.size / 1024 / 1024).toFixed(2) || 0;
+            const kingdomCount = Object.keys(jsonData?.kingdoms || {}).length;
+            const clanCount = Object.keys(jsonData?.clans || {}).length;
+            const unitCount = Object.keys(jsonData?.units || {}).length;
+            document.getElementById('fileInfo').textContent = `${fileSize} MB File Size | ${kingdomCount} Kingdoms | ${clanCount} Clans | ${unitCount} Units`;
+        }
+
+        function populateFields() {
+            const kingdomKeys = Object.keys(jsonData.kingdoms);
+            currentKingdomName = kingdomKeys[0] || 'PlayerKingdom';
+            const kingdomData = jsonData.kingdoms[currentKingdomName] || {};
+            document.getElementById('kingdomName').value = currentKingdomName;
+            document.getElementById('kingdomBanner').value = kingdomData.KingdomBanner || '';
+            document.getElementById('kingdomCombatBanners').value = kingdomData.combatBanners?.join('\n') || '';
+
+            const clanKeys = Object.keys(jsonData.clans);
+            currentClanName = clanKeys[0] || 'PlayerClan';
+            const clanData = jsonData.clans[currentClanName] || {};
+            document.getElementById('clanName').value = currentClanName;
+            document.getElementById('clanBanner').value = clanData.clanBanner || '';
+            document.getElementById('clanShield').value = clanData.clanShield || clanData.clanBanner || '';
+            document.getElementById('clanCombatBanners').value = clanData.combatBanners?.join('\n') || '';
+            document.getElementById('heroCombatBanners').value = clanData.units?.Hero?.combatBanners?.join('\n') || '';
+
+            const unitKeys = Object.keys(jsonData.units);
+            currentUnitName = unitKeys[0] || 'Player';
+            const unitData = jsonData.units[currentUnitName] || {};
+            document.getElementById('unitName').value = currentUnitName;
+            document.getElementById('unitBanner').value = unitData.banners?.[0] || '';
+            document.getElementById('unitShields').value = unitData.shields?.join('\n') || '';
+        }
+
+        function addCompanion() {
+            companionCount++;
+            const container = document.getElementById('companionContainer');
+            const newSection = document.createElement('div');
+            newSection.className = 'companion-section';
+            newSection.id = `companion${companionCount}`;
+            newSection.innerHTML = `
+                <div class="input-group">
+                    <label>Companion Name:</label>
+                    <input type="text" id="companionName${companionCount}" value="Companion${companionCount}">
+                </div>
+                <div class="input-group">
+                    <label>Companion Banner Code:</label>
+                    <input type="text" id="companionBanner${companionCount}" placeholder="Enter banner code">
+                </div>
+                <div class="input-group">
+                    <label>Companion Shields
+(one per line)</label>
+                    <textarea id="companionShields${companionCount}" class="banner-field" placeholder="Enter shield codes"></textarea>
+                </div>
+            `;
+            container.appendChild(newSection);
+            document.getElementById(`companionShields${companionCount}`).addEventListener('focus', handleTextareaFocus);
+        }
+
+        function handleTextareaFocus(event) {
+            const textarea = event.target;
+            const value = textarea.value;
+            if (value === '' || value.endsWith('\n')) {
+                return;
+            }
+            textarea.value += '\n';
+            textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            ['kingdomCombatBanners', 'clanCombatBanners', 'heroCombatBanners', 'unitShields', 'companionShields1'].forEach(id => {
+                const textarea = document.getElementById(id);
+                if (textarea) {
+                    textarea.addEventListener('focus', handleTextareaFocus);
+                }
+            });
+        });
+
+        function updateJson() {
+            if (!jsonData) {
+                alert('No JSON file loaded!');
+                return;
+            }
+
+            const newKingdomName = document.getElementById('kingdomName').value.trim();
+            if (newKingdomName) {
+                const kingdomKeys = Object.keys(jsonData.kingdoms);
+                const firstKingdom = kingdomKeys[0];
+                if (newKingdomName !== firstKingdom) {
+                    const newKingdoms = {};
+                    newKingdoms[newKingdomName] = { ...jsonData.kingdoms[firstKingdom] };
+                    kingdomKeys.forEach(k => {
+                        if (k !== firstKingdom) newKingdoms[k] = jsonData.kingdoms[k];
+                    });
+                    jsonData.kingdoms = newKingdoms;
+                    currentKingdomName = newKingdomName;
+                }
+                jsonData.kingdoms[currentKingdomName] = {
+                    BearRulerBanner: "true",
+                    mode: 2,
+                    KingdomBanner: document.getElementById('kingdomBanner').value,
+                    FollowKingdomColors: "false",
+                    combatBanners: document.getElementById('kingdomCombatBanners').value.split('\n').filter(b => b.trim())
+                };
+            }
+
+            const newClanName = document.getElementById('clanName').value.trim();
+            if (newClanName) {
+                const clanKeys = Object.keys(jsonData.clans);
+                const firstClan = clanKeys[0];
+                const clanBanner = document.getElementById('clanBanner').value;
+                const clanShield = document.getElementById('clanShield').value || clanBanner;
+                const combatBanners = document.getElementById('clanCombatBanners').value.split('\n').filter(b => b.trim());
+                const heroCombatBanners = document.getElementById('heroCombatBanners').value.split('\n').filter(b => b.trim());
+                if (newClanName !== firstClan) {
+                    const newClans = {};
+                    newClans[newClanName] = {
+                        FollowKingdomColors: "false",
+                        clanBanner: clanBanner,
+                        clanShield: clanShield,
+                        combatBanners: combatBanners,
+                        units: { Hero: { combatBanners: heroCombatBanners } }
+                    };
+                    clanKeys.forEach(c => {
+                        if (c !== firstClan) newClans[c] = jsonData.clans[c];
+                    });
+                    jsonData.clans = newClans;
+                    currentClanName = newClanName;
+                } else {
+                    jsonData.clans[currentClanName] = {
+                        FollowKingdomColors: "false",
+                        clanBanner: clanBanner,
+                        clanShield: clanShield,
+                        combatBanners: combatBanners,
+                        units: {
+                            Hero: {
+                                combatBanners: heroCombatBanners
+                            }
+                        }
+                    };
+                }
+            }
+
+            const newUnitName = document.getElementById('unitName').value.trim();
+            if (newUnitName) {
+                const unitKeys = Object.keys(jsonData.units);
+                const firstUnit = unitKeys[0];
+                if (newUnitName !== firstUnit) {
+                    const newUnits = {};
+                    newUnits[newUnitName] = { ...jsonData.units[firstUnit] };
+                    unitKeys.forEach(u => {
+                        if (u !== firstUnit) newUnits[u] = jsonData.units[u];
+                    });
+                    jsonData.units = newUnits;
+                    currentUnitName = newUnitName;
+                }
+                const unitBanners = [document.getElementById('unitBanner').value].filter(b => b.trim());
+                const unitShields = document.getElementById('unitShields').value.split('\n').filter(b => b.trim());
+                jsonData.units[currentUnitName] = {
+                    mode: 2,
+                    banners: unitBanners,
+                    shields: unitShields
+                };
+            }
+
+            const unitKeys = Object.keys(jsonData.units);
+            const newUnits = {};
+            newUnits[currentUnitName] = jsonData.units[currentUnitName];
+            const companions = [];
+            for (let i = 1; i <= companionCount; i++) {
+                const companionName = document.getElementById(`companionName${i}`).value.trim();
+                if (companionName && !unitKeys.includes(companionName)) {
+                    companions.push({
+                        name: companionName,
+                        banners: [document.getElementById(`companionBanner${i}`).value].filter(b => b.trim()),
+                        shields: document.getElementById(`companionShields${i}`).value.split('\n').filter(b => b.trim())
+                    });
+                }
+            }
+            companions.forEach(comp => {
+                newUnits[comp.name] = {
+                    mode: 2,
+                    banners: comp.banners,
+                    shields: comp.shields
+                };
+            });
+            unitKeys.forEach(u => {
+                if (u !== currentUnitName && !companions.some(c => c.name === u)) {
+                    newUnits[u] = jsonData.units[u];
+                }
+            });
+            jsonData.units = newUnits;
+
+            alert('JSON updated successfully!');
+            updateFileInfo();
+            populateFields();
+        }
+
+        function downloadJson() {
+            if (!jsonData) {
+                alert('No JSON file loaded!');
+                return;
+            }
+            const blob = new Blob([JSON.stringify(jsonData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'config_updated.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function backupOriginal() {
+            if (!originalJson) {
+                alert('No original JSON to backup!');
+                return;
+            }
+            const blob = new Blob([JSON.stringify(originalJson, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'config_backup.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function resetAll() {
+            if (!originalJson) {
+                alert('No original JSON to reset to!');
+                return;
+            }
+            jsonData = JSON.parse(JSON.stringify(originalJson));
+            companionCount = 1;
+            const container = document.getElementById('companionContainer');
+            container.innerHTML = '';
+            addCompanion();
+            updateFileInfo();
+            populateFields();
+            alert('Reset to original JSON!');
+        }
+    </script>
+</body>
+</html>

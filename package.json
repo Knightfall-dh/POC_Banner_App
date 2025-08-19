@@ -1,0 +1,32 @@
+{
+  "name": "poc_banner_app",
+  "version": "1.0.0",
+  "description": "A desktop editor for POC Player banner configurations",
+  "author": "d&h",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^37.2.4",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.example.pocbannerapp",
+    "productName": "POC Banner App",
+    "win": {
+	  "target": "portable",
+	  "icon": "poc_banner_icon.ico"
+    },
+	"asarUnpack": ["poc_banner_icon.ico"],
+    "files": [
+      "POC_Banner_App.html",
+      "main.js",
+	  "poc_banner_icon.ico"
+    ],
+    "directories": {
+      "output": "dist"
+    }
+  }
+}
